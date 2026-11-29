@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Restoration Hill Rabbitry</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rabbitry"><meta name="theme-color" content="#F5A800">
+<style>
+:root{--gold:#F5A800;--brown:#5A2D0C;--cream:#FFF3D1;--card:#FFFAEA;--green:#3F9D2B;--red:#D93A1E;--line:#EBCF85}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--brown);font:16px/1.45 -apple-system,system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+h1,h2,h3{font-family:Georgia,'Times New Roman',serif;margin:.3em 0;line-height:1.15}h1{font-size:28px}h2{font-size:21px;margin-top:1em}
+#app{max-width:720px;margin:auto;padding:12px 14px 100px}
+.hd{display:flex;align-items:center;gap:12px}.hd img{width:54px;height:54px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+small{opacity:.75}
+button,label.btn{background:var(--gold);color:var(--brown);border:0;border-radius:12px;padding:12px 16px;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;display:inline-block;text-align:center}
+button.alt{background:transparent;border:2px solid var(--gold)}
+input,select,textarea{width:100%;font:inherit;color:inherit;background:#fff;border:2px solid var(--line);border-radius:10px;padding:10px;margin:3px 0 10px}
+label{display:block;font-size:14px;font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:6px 0 10px}
+.chip{white-space:nowrap;border:2px solid var(--gold);background:none;padding:7px 14px;border-radius:99px;font-size:15px}.chip.on{background:var(--gold)}
+.ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}.pr{font-style:italic;opacity:.8}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--brown);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--cream);border-radius:0;padding:14px 0 12px;font-size:15px}nav button.on{color:var(--gold)}
+@media(min-width:760px){nav{position:static;max-width:720px;margin:auto}}
+</style></head><body>
+<div id="app"></div>
+<nav><button data-t="rabbits" onclick="go('rabbits')">Rabbits</button><button data-t="breedings" onclick="go('breedings')">Breedings</button><button data-t="more" onclick="go('more')">More</button></nav>
+<script>
+const $=s=>document.querySelector(s),DAY=864e5;
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const today=()=>new Date().toISOString().slice(0,10);
+const add=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const diff=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/DAY);
+const fmt=d=>d?new Date(d+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const D={rabbits:[],breedings:[],t:{nest:[28,'days'],due:[31,'days'],wean:[8,'weeks'],harvest:[12,'weeks'],name:'Restoration Hill Homestead'}};
+let S=structuredClone(D),v={p:'rabbits',q:'',f:'active'},cur=null;
+/* storage: IndexedDB holds one record */
+const idb=new Promise(r=>{const q=indexedDB.open('rhh',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result)});
+const load=async()=>{const d=await idb;return new Promise(r=>{const q=d.transaction('k').objectStore('k').get('s');q.onsuccess=()=>r(q.result)})};
+const save=async()=>{try{const d=await idb;d.transaction('k','readwrite').objectStore('k').put(S,'s')}catch(e){}};
+/* helpers */
+const nm=id=>(S.rabbits.find(r=>r.id==id)||{}).name||'(not set)';
+const T=k=>{const[n,u]=S.t[k];return n*(u=='weeks'?7:1)};
+const preds=b=>{if(!b.bred)return{};const birth=b.kindled||add(b.bred,T('due'));return{nest:add(b.bred,T('nest')),due:add(b.bred,T('due')),wean:add(birth,T('wean')),harv:add(birth,T('harvest'))}};
+const age=d=>{if(!d)return'';const m=diff(today(),d)/30.4;return m<24?Math.round(m)+' months':(m/12).toFixed(1)+' years'};
+const ro=sex=>[['','(none)']].concat(S.rabbits.filter(r=>r.sex==sex).map(r=>[r.id,r.name]));
+const set=(k,x,rr)=>{cur[k]=x;if(k=='kindled'&&x&&!cur.outcome)cur.outcome='kindled';save();if(rr)render()};
+const inp=(l,k,t='text',rr=0)=>`<label>${l}<input type="${t}" ${t=='number'?'inputmode="decimal"':''} value="${esc(cur[k])}" onchange="set('${k}',this.value,${rr})"></label>`;
+const ta=(l,k)=>`<label>${l}<textarea rows="3" onchange="set('${k}',this.value)">${esc(cur[k])}</textarea></label>`;
+const sel=(l,k,o)=>`<label>${l}<select onchange="set('${k}',this.value,1)">${o.map(([a,b])=>`<option value="${esc(a)}"${cur[k]==a?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
+const go=(p,id)=>{v.p=p;cur=id?(p=='rabbit'?S.rabbits:S.breedings).find(x=>x.id==id):null;render();scrollTo(0,0)};
+function dueTag(id){const b=S.breedings.find(b=>b.doe==id&&b.bred&&!b.outcome&&!b.kindled);if(!b)return'';const n=diff(preds(b).due,today());return n<0?`<span class="bad">Overdue ${-n} days</span>`:`<span class="${n<=3?'bad':'ok'}">Due in ${n} days</span>`}
+const bstat=b=>b.outcome=='kindled'?`Kindled ${fmt(b.kindled)}, ${b.alive||0} alive`:b.outcome=='missed'?'Missed':b.outcome=='lost'?'Lost':`Due ${fmt(preds(b).due)}`;
+const bc=b=>`<div class="card" onclick="go('breeding','${b.id}')"><div class="row"><b>${esc(nm(b.doe))} with ${esc(nm(b.buck))}</b><small>${fmt(b.bred)}</small></div><small>${bstat(b)}</small></div>`;
+function newB(id){const r=S.rabbits.find(x=>x.id==id)||{};const b={id:uid(),doe:r.sex=='F'?id:'',buck:r.sex=='M'?id:'',bred:today(),outcome:''};S.breedings.push(b);save();go('breeding',b.id)}
+function addR(){const n=prompt('Rabbit name?');if(!n)return;const r={id:uid(),name:n.trim(),sex:'F',status:'active'};S.rabbits.push(r);save();go('rabbit',r.id)}
+/* files: share sheet on iPhone, download elsewhere */
+async function shareFile(name,type,text){const f=new File([text],name,{type});
+ if(navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
+async function ics(){const b=cur;if(!b.bred)return alert('Enter the breeding date first.');
+ const P=preds(b),n=nm(b.doe),d=x=>x.replace(/-/g,''),st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const E=[['Nest box',b.nest||P.nest],['Due to kindle',b.kindled||P.due],['Weaning',b.weaned||P.wean],['Harvest',b.harvested||P.harv]];
+ await shareFile('breeding.ics','text/calendar','BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//RHH//EN\r\n'+E.map(([t,x],i)=>`BEGIN:VEVENT\r\nUID:${b.id}-${i}@rhh\r\nDTSTAMP:${st}\r\nDTSTART;VALUE=DATE:${d(x)}\r\nDTEND;VALUE=DATE:${d(add(x,1))}\r\nSUMMARY:${n}: ${t}\r\nBEGIN:VALARM\r\nTRIGGER:-P1D\r\nACTION:DISPLAY\r\nDESCRIPTION:${t}\r\nEND:VALARM\r\nEND:VEVENT\r\n`).join('')+'END:VCALENDAR')}
+const exp=()=>shareFile('rabbitry-backup-'+today()+'.json','application/json',JSON.stringify(S));
+async function imp(f){if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.rabbits)||!Array.isArray(o.breedings))throw 0;
+ if(!confirm('Replace everything in the app with this backup?'))return;S={...D,...o,t:{...D.t,...o.t}};save();go('more')}catch(e){alert('That file is not a rabbitry backup.')}}
+/* views */
+const rl=()=>{const q=v.q.toLowerCase(),f=v.f;
+ const L=S.rabbits.filter(r=>r.name.toLowerCase().includes(q)&&(f=='archived'?r.status!='active':r.status=='active'&&(f=='active'||(f=='does'?r.sex=='F':r.sex=='M')))).sort((a,b)=>a.name.localeCompare(b.name));
+ return L.map(r=>`<div class="card row" onclick="go('rabbit','${r.id}')"><div><b>${esc(r.name)}</b><br><small>${esc([r.breed,r.color].filter(Boolean).join(', '))} ${age(r.born)}</small></div><div>${r.sex=='F'?dueTag(r.id):''}</div></div>`).join('')||'<p><small>No rabbits here yet. Tap Add rabbit to start.</small></p>'};
+const vRabbits=()=>`<div class="hd"><img src="logo.svg" alt=""><h1>${esc(S.t.name)}</h1></div>
+<input placeholder="Search by name" value="${esc(v.q)}" oninput="v.q=this.value;$('#list').innerHTML=rl()">
+<div class="chips">${[['active','Active'],['does','Does'],['bucks','Bucks'],['archived','Archived']].map(([k,l])=>`<button class="chip${v.f==k?' on':''}" onclick="v.f='${k}';render()">${l}</button>`).join('')}</div>
+<div id="list">${rl()}</div><button onclick="addR()">Add rabbit</button>`;
+function vRabbit(){const r=cur,bs=S.breedings.filter(b=>b.doe==r.id||b.buck==r.id).sort((a,b)=>(b.bred||'').localeCompare(a.bred||''));
+ return `<button class="alt" onclick="go('rabbits')">Back to rabbits</button><h1>${esc(r.name)}</h1>
+<div class="card">${inp('Name','name')}<div class="g2">${sel('Sex','sex',[['F','Doe'],['M','Buck']])}${sel('Status','status',[['active','Active'],['sold','Sold'],['retired','Retired'],['deceased','Deceased']])}</div>
+<div class="g2">${inp('Breed','breed')}${inp('Color or variety','color')}</div><div class="g2">${inp('Birth date','born','date')}${inp('Weight (lb)','weight','number')}</div>
+<div class="g2">${sel('Sire','sire',ro('M'))}${sel('Dam','dam',ro('F'))}</div>${ta('Notes','notes')}</div>
+<button onclick="newB('${r.id}')">Log breeding</button><h2>Breedings</h2>${bs.map(bc).join('')||'<small>None logged yet.</small>'}`}
+const vBreedings=()=>`<h1>Breedings</h1><button onclick="newB('')">Log breeding</button>${S.breedings.slice().sort((a,b)=>(b.bred||'').localeCompare(a.bred||'')).map(bc).join('')||'<p><small>No breedings yet.</small></p>'}`;
+function vBreeding(){const b=cur,P=preds(b);
+ const ph=(t,act,pred,f)=>`<div class="card"><div class="row"><b>${t}</b>${act?`<span class="ok">Done ${fmt(act)}</span>`:`<span class="pr">Predicted ${fmt(pred)}</span>`}</div>${f}</div>`;
+ return `<button class="alt" onclick="go('breedings')">Back to breedings</button><h1>${esc(nm(b.doe))} with ${esc(nm(b.buck))}</h1>
+<div class="card"><div class="g2">${sel('Doe','doe',ro('F'))}${sel('Buck','buck',ro('M'))}</div>${inp('Date bred','bred','date',1)}${sel('Outcome','outcome',[['','Pending'],['kindled','Kindled'],['missed','Missed'],['lost','Lost']])}</div>
+${ph('Nest box',b.nest,P.nest,inp('Date given','nest','date',1))}
+${ph('Kindling',b.kindled,P.due,inp('Birth date','kindled','date',1)+'<div class="g2">'+inp('Born alive','alive','number')+inp('Born dead','dead','number')+'</div>')}
+${ph('Weaning',b.weaned,P.wean,inp('Date weaned','weaned','date',1)+inp('Number weaned','weanedN','number'))}
+${ph('Harvest',b.harvested,P.harv,inp('Date','harvested','date',1)+inp('Number','harvestedN','number'))}
+<div class="card">${ta('Notes','notes')}</div><button onclick="ics()">Add dates to Calendar</button>`}
+function vMore(){const t=S.t,row=(k,l)=>`<div class="g2"><label>${l}<input type="number" inputmode="numeric" value="${t[k][0]}" onchange="S.t.${k}[0]=+this.value;save()"></label><label>Unit<select onchange="S.t.${k}[1]=this.value;save()"><option${t[k][1]=='days'?' selected':''}>days</option><option${t[k][1]=='weeks'?' selected':''}>weeks</option></select></label></div>`;
+ return `<h1>More</h1><div class="card"><h3>Rabbitry</h3><label>Name<input value="${esc(t.name)}" onchange="S.t.name=this.value;save()"></label></div>
+<div class="card"><h3>Timings</h3><small>Nest box and due date count from the breeding date. Weaning and harvest count from birth. Changes update predicted dates only.</small>${row('nest','Nest box')}${row('due','Due date')}${row('wean','Weaning')}${row('harvest','Harvest')}</div>
+<div class="card"><h3>Backup</h3><div class="g2"><button onclick="exp()">Export backup</button><label class="btn">Import backup<input type="file" accept=".json,application/json" hidden onchange="imp(this.files[0])"></label></div><p><small>Export often and save the file to Files or iCloud Drive.</small></p></div>
+<img src="logo.svg" style="width:170px;display:block;margin:24px auto" alt="Restoration Hill Homestead">`}
+function render(){$('#app').innerHTML={rabbits:vRabbits,rabbit:vRabbit,breedings:vBreedings,breeding:vBreeding,more:vMore}[v.p]();
+ const on={rabbit:'rabbits',breeding:'breedings'}[v.p]||v.p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==on))}
+(async()=>{try{const d=await load();if(d)S={...S,...d,t:{...S.t,...d.t}}}catch(e){}render();navigator.storage?.persist?.()})();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
