@@ -71,6 +71,20 @@ async function ics(open){const b=cur;if(!b.bred)return alert('Enter the breeding
 const exp=()=>shareFile('rabbitry-backup-'+today()+'.json','application/json',JSON.stringify(S));
 async function imp(f){if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.rabbits)||!Array.isArray(o.breedings))throw 0;
  if(!confirm('Replace everything in the app with this backup?'))return;S={...D,...o,t:{...D.t,...o.t}};save();go('more')}catch(e){alert('That file is not a rabbitry backup.')}}
+/* kits */
+const addKit=()=>{(cur.kits=cur.kits||[]).push({id:uid(),desc:'',sex:'',status:'candidate'});save();render()};
+const kset=(i,f,x,rr)=>{cur.kits[i][f]=x;save();if(rr)render()};
+function promote(i){const k=cur.kits[i];if(!k.sex)return alert("Choose this kit's sex first.");const n=prompt('Name for this rabbit?');if(!n)return;
+ const dam=S.rabbits.find(r=>r.id==cur.doe)||{};
+ const r={id:uid(),name:n.trim(),sex:k.sex,born:cur.kindled||'',breed:dam.breed||'',color:'',weight:k.weight||'',sire:cur.buck||'',dam:cur.doe||'',status:'active',notes:k.note||''};
+ S.rabbits.push(r);k.status='promoted';k.rid=r.id;save();go('rabbit',r.id)}
+const kitRow=(k,i)=>k.status=='promoted'?`<div class="card row"><span>${esc(k.desc||'Kit')}</span><span class="ok" onclick="go('rabbit','${k.rid}')">Now ${esc(nm(k.rid))}</span></div>`:
+`<div class="card" style="${k.status=='notkept'?'opacity:.6':''}"><label>Description<input value="${esc(k.desc)}" placeholder="e.g. buck, white blaze" onchange="kset(${i},'desc',this.value)"></label>
+<div class="g2"><label>Sex<select onchange="kset(${i},'sex',this.value)">${[['','Not set'],['F','Doe'],['M','Buck']].map(([a,b])=>`<option value="${a}"${k.sex==a?' selected':''}>${b}</option>`).join('')}</select></label>
+<label>Weight (lb)<input type="number" inputmode="decimal" value="${esc(k.weight)}" onchange="kset(${i},'weight',this.value)"></label></div>
+<label>Notes<input value="${esc(k.note)}" onchange="kset(${i},'note',this.value)"></label>
+<div class="g2">${k.status=='notkept'?'':`<button onclick="promote(${i})">Promote</button>`}<button class="alt" onclick="kset(${i},'status','${k.status=='notkept'?'candidate':'notkept'}',1)">${k.status=='notkept'?'Restore':'Not kept'}</button></div></div>`;
+const pl=()=>S.breedings.flatMap(b=>(b.kits||[]).filter(k=>k.status=='candidate').map(k=>[b,k])).map(([b,k])=>`<div class="card" onclick="go('breeding','${b.id}')"><div class="row"><b>${esc(k.desc||'Kit')}${k.sex?' ('+(k.sex=='F'?'doe':'buck')+')':''}</b><small>${b.kindled?Math.floor(diff(today(),b.kindled)/7)+' weeks old':''}</small></div><small>${esc(nm(b.doe))} with ${esc(nm(b.buck))}${k.weight?', '+esc(k.weight)+' lb':''}</small></div>`).join('')||'<p><small>No candidates flagged right now.</small></p>';
 /* views */
 const rl=()=>{const q=v.q.toLowerCase(),f=v.f;
  const L=S.rabbits.filter(r=>r.name.toLowerCase().includes(q)&&(f=='archived'?r.status!='active':r.status=='active'&&(f=='active'||(f=='does'?r.sex=='F':r.sex=='M')))).sort((a,b)=>a.name.localeCompare(b.name));
@@ -85,7 +99,7 @@ function vRabbit(){const r=cur,bs=S.breedings.filter(b=>b.doe==r.id||b.buck==r.i
 <div class="g2">${inp('Breed','breed')}${inp('Color or variety','color')}</div><div class="g2">${inp('Birth date','born','date')}${inp('Weight (lb)','weight','number')}</div>
 <div class="g2">${sel('Sire','sire',ro('M'))}${sel('Dam','dam',ro('F'))}</div>${ta('Notes','notes')}</div>
 <button onclick="newB('${r.id}')">Log breeding</button><h2>Breedings</h2>${bs.map(bc).join('')||'<small>None logged yet.</small>'}`}
-const vBreedings=()=>`<h1>Breedings</h1><button onclick="newB('')">Log breeding</button>${S.breedings.slice().sort((a,b)=>(b.bred||'').localeCompare(a.bred||'')).map(bc).join('')||'<p><small>No breedings yet.</small></p>'}`;
+const vBreedings=()=>`<h1>Breedings</h1><button onclick="newB('')">Log breeding</button><div class="chips">${[['all','All'],['prospects','Prospects']].map(([k,l])=>`<button class="chip${(v.bf||'all')==k?' on':''}" onclick="v.bf='${k}';render()">${l}</button>`).join('')}</div>${v.bf=='prospects'?pl():S.breedings.slice().sort((a,b)=>(b.bred||'').localeCompare(a.bred||'')).map(bc).join('')||'<p><small>No breedings yet.</small></p>'}`;
 function vBreeding(){const b=cur,P=preds(b);
  const ph=(t,act,pred,f)=>`<div class="card"><div class="row"><b>${t}</b>${act?`<span class="ok">Done ${fmt(act)}</span>`:`<span class="pr">Predicted ${fmt(pred)}</span>`}</div>${f}</div>`;
  return `<button class="alt" onclick="go('breedings')">Back to breedings</button><h1>${esc(nm(b.doe))} with ${esc(nm(b.buck))}</h1>
@@ -94,6 +108,7 @@ ${ph('Nest box',b.nest,P.nest,inp('Date given','nest','date',1))}
 ${ph('Kindling',b.kindled,P.due,inp('Birth date','kindled','date',1)+'<div class="g2">'+inp('Born alive','alive','number')+inp('Born dead','dead','number')+'</div>')}
 ${ph('Weaning',b.weaned,P.wean,inp('Date weaned','weaned','date',1)+inp('Number weaned','weanedN','number'))}
 ${ph('Harvest',b.harvested,P.harv,inp('Date','harvested','date',1)+inp('Number','harvestedN','number'))}
+<h2>Kits</h2><small>Counts stay above. Flag only the kits you want to track individually.</small>${(b.kits||[]).map(kitRow).join('')}<button class="alt" onclick="addKit()">Flag a kit</button>
 <div class="card">${ta('Notes','notes')}</div><div class="g2"><button onclick="ics(1)">Add to Calendar</button><button class="alt" onclick="ics(0)">Share .ics file</button></div>`}
 function vMore(){const t=S.t,row=(k,l)=>`<div class="g2"><label>${l}<input type="number" inputmode="numeric" value="${t[k][0]}" onchange="S.t.${k}[0]=+this.value;save()"></label><label>Unit<select onchange="S.t.${k}[1]=this.value;save()"><option${t[k][1]=='days'?' selected':''}>days</option><option${t[k][1]=='weeks'?' selected':''}>weeks</option></select></label></div>`;
  return `<h1>More</h1><div class="card"><h3>Rabbitry</h3><label>Name<input value="${esc(t.name)}" onchange="S.t.name=this.value;save()"></label></div>
