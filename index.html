@@ -15,12 +15,13 @@ h1,h2,h3{font-family:Georgia,'Times New Roman',serif;margin:.3em 0;line-height:1
 small{opacity:.75}
 button,label.btn{background:var(--gold);color:var(--brown);border:0;border-radius:12px;padding:12px 16px;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;display:inline-block;text-align:center}
 button.alt{background:transparent;border:2px solid var(--gold)}
-input,select,textarea{width:100%;font:inherit;color:inherit;background:#fff;border:2px solid var(--line);border-radius:10px;padding:10px;margin:3px 0 10px}
+input,select,textarea{width:100%;min-width:0;font:inherit;font-size:16px;color:inherit;background:#fff;border:2px solid var(--line);border-radius:10px;padding:10px;margin:3px 0 10px}
 label{display:block;font-size:14px;font-weight:700}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:6px 0 10px}
 .chip{white-space:nowrap;border:2px solid var(--gold);background:none;padding:7px 14px;border-radius:99px;font-size:15px}.chip.on{background:var(--gold)}
 .ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}.pr{font-style:italic;opacity:.8}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.g2>*{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;min-height:46px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--brown);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;color:var(--cream);border-radius:0;padding:14px 0 12px;font-size:15px}nav button.on{color:var(--gold)}
 @media(min-width:760px){nav{position:static;max-width:720px;margin:auto}}
@@ -61,10 +62,12 @@ function addR(){const n=prompt('Rabbit name?');if(!n)return;const r={id:uid(),na
 async function shareFile(name,type,text){const f=new File([text],name,{type});
  if(navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
-async function ics(){const b=cur;if(!b.bred)return alert('Enter the breeding date first.');
+async function ics(open){const b=cur;if(!b.bred)return alert('Enter the breeding date first.');
  const P=preds(b),n=nm(b.doe),d=x=>x.replace(/-/g,''),st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
  const E=[['Nest box',b.nest||P.nest],['Due to kindle',b.kindled||P.due],['Weaning',b.weaned||P.wean],['Harvest',b.harvested||P.harv]];
- await shareFile('breeding.ics','text/calendar','BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//RHH//EN\r\n'+E.map(([t,x],i)=>`BEGIN:VEVENT\r\nUID:${b.id}-${i}@rhh\r\nDTSTAMP:${st}\r\nDTSTART;VALUE=DATE:${d(x)}\r\nDTEND;VALUE=DATE:${d(add(x,1))}\r\nSUMMARY:${n}: ${t}\r\nBEGIN:VALARM\r\nTRIGGER:-P1D\r\nACTION:DISPLAY\r\nDESCRIPTION:${t}\r\nEND:VALARM\r\nEND:VEVENT\r\n`).join('')+'END:VCALENDAR')}
+ const txt=('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//RHH//EN\r\n'+E.map(([t,x],i)=>`BEGIN:VEVENT\r\nUID:${b.id}-${i}@rhh\r\nDTSTAMP:${st}\r\nDTSTART;VALUE=DATE:${d(x)}\r\nDTEND;VALUE=DATE:${d(add(x,1))}\r\nSUMMARY:${n}: ${t}\r\nBEGIN:VALARM\r\nTRIGGER:-P1D\r\nACTION:DISPLAY\r\nDESCRIPTION:${t}\r\nEND:VALARM\r\nEND:VEVENT\r\n`).join('')+'END:VCALENDAR');
+ if(!open)return shareFile('breeding.ics','text/calendar',txt);
+ const a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 const exp=()=>shareFile('rabbitry-backup-'+today()+'.json','application/json',JSON.stringify(S));
 async function imp(f){if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.rabbits)||!Array.isArray(o.breedings))throw 0;
  if(!confirm('Replace everything in the app with this backup?'))return;S={...D,...o,t:{...D.t,...o.t}};save();go('more')}catch(e){alert('That file is not a rabbitry backup.')}}
@@ -91,7 +94,7 @@ ${ph('Nest box',b.nest,P.nest,inp('Date given','nest','date',1))}
 ${ph('Kindling',b.kindled,P.due,inp('Birth date','kindled','date',1)+'<div class="g2">'+inp('Born alive','alive','number')+inp('Born dead','dead','number')+'</div>')}
 ${ph('Weaning',b.weaned,P.wean,inp('Date weaned','weaned','date',1)+inp('Number weaned','weanedN','number'))}
 ${ph('Harvest',b.harvested,P.harv,inp('Date','harvested','date',1)+inp('Number','harvestedN','number'))}
-<div class="card">${ta('Notes','notes')}</div><button onclick="ics()">Add dates to Calendar</button>`}
+<div class="card">${ta('Notes','notes')}</div><div class="g2"><button onclick="ics(1)">Add to Calendar</button><button class="alt" onclick="ics(0)">Share .ics file</button></div>`}
 function vMore(){const t=S.t,row=(k,l)=>`<div class="g2"><label>${l}<input type="number" inputmode="numeric" value="${t[k][0]}" onchange="S.t.${k}[0]=+this.value;save()"></label><label>Unit<select onchange="S.t.${k}[1]=this.value;save()"><option${t[k][1]=='days'?' selected':''}>days</option><option${t[k][1]=='weeks'?' selected':''}>weeks</option></select></label></div>`;
  return `<h1>More</h1><div class="card"><h3>Rabbitry</h3><label>Name<input value="${esc(t.name)}" onchange="S.t.name=this.value;save()"></label></div>
 <div class="card"><h3>Timings</h3><small>Nest box and due date count from the breeding date. Weaning and harvest count from birth. Changes update predicted dates only.</small>${row('nest','Nest box')}${row('due','Due date')}${row('wean','Weaning')}${row('harvest','Harvest')}</div>
