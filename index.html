@@ -25,6 +25,11 @@ input[type=date]{-webkit-appearance:none;appearance:none;min-height:46px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--brown);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;color:var(--cream);border-radius:0;padding:14px 0 12px;font-size:15px}nav button.on{color:var(--gold)}
 @media(min-width:760px){nav{position:static;max-width:720px;margin:auto}}
+.ph{display:flex;align-items:center;gap:12px;margin-bottom:8px}.ph img{width:60px;height:60px}
+.scr{overflow-x:auto}.tree{display:flex;min-width:640px;min-height:440px;border:2px solid var(--brown);background:#fff}
+.tc{flex:1;display:flex;flex-direction:column}.pc{flex:1;display:flex;flex-direction:column;justify-content:center;padding:4px 8px;border:1px solid var(--line);font-size:13px;line-height:1.25;min-height:0}
+.cage{width:4in;max-width:100%;border:3px solid var(--brown);border-radius:12px;padding:14px;text-align:center;background:#fff}.cn{font:700 34px/1.1 Georgia,serif;margin:6px 0}
+@media print{nav,.noprint{display:none!important}body{background:#fff;padding:0}#app{padding:0;max-width:none}.tree{min-width:0}.scr{overflow:visible}}
 </style></head><body>
 <div id="app"></div>
 <nav><button data-t="rabbits" onclick="go('rabbits')">Rabbits</button><button data-t="breedings" onclick="go('breedings')">Breedings</button><button data-t="more" onclick="go('more')">More</button></nav>
@@ -48,7 +53,7 @@ const T=k=>{const[n,u]=S.t[k];return n*(u=='weeks'?7:1)};
 const preds=b=>{if(!b.bred)return{};const birth=b.kindled||add(b.bred,T('due'));return{nest:add(b.bred,T('nest')),due:add(b.bred,T('due')),wean:add(birth,T('wean')),harv:add(birth,T('harvest'))}};
 const age=d=>{if(!d)return'';const m=diff(today(),d)/30.4;return m<24?Math.round(m)+' months':(m/12).toFixed(1)+' years'};
 const ro=sex=>[['','(none)']].concat(S.rabbits.filter(r=>r.sex==sex).map(r=>[r.id,r.name]));
-const set=(k,x,rr)=>{cur[k]=x;if(k=='kindled'&&x&&!cur.outcome)cur.outcome='kindled';save();if(rr)render()};
+const set=(k,x,rr)=>{if(x=='__new'){const n=prompt('Name of the outside rabbit?');if(!n)return render();const o={id:uid(),name:n.trim(),sex:k=='sire'?'M':'F',status:'outside'};S.rabbits.push(o);x=o.id}cur[k]=x;if(k=='kindled'&&x&&!cur.outcome)cur.outcome='kindled';save();if(rr)render()};
 const inp=(l,k,t='text',rr=0)=>`<label>${l}<input type="${t}" ${t=='number'?'inputmode="decimal"':''} value="${esc(cur[k])}" onchange="set('${k}',this.value,${rr})"></label>`;
 const ta=(l,k)=>`<label>${l}<textarea rows="3" onchange="set('${k}',this.value)">${esc(cur[k])}</textarea></label>`;
 const sel=(l,k,o)=>`<label>${l}<select onchange="set('${k}',this.value,1)">${o.map(([a,b])=>`<option value="${esc(a)}"${cur[k]==a?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
@@ -85,20 +90,35 @@ const kitRow=(k,i)=>k.status=='promoted'?`<div class="card row"><span>${esc(k.de
 <label>Notes<input value="${esc(k.note)}" onchange="kset(${i},'note',this.value)"></label>
 <div class="g2">${k.status=='notkept'?'':`<button onclick="promote(${i})">Promote</button>`}<button class="alt" onclick="kset(${i},'status','${k.status=='notkept'?'candidate':'notkept'}',1)">${k.status=='notkept'?'Restore':'Not kept'}</button></div></div>`;
 const pl=()=>S.breedings.flatMap(b=>(b.kits||[]).filter(k=>k.status=='candidate').map(k=>[b,k])).map(([b,k])=>`<div class="card" onclick="go('breeding','${b.id}')"><div class="row"><b>${esc(k.desc||'Kit')}${k.sex?' ('+(k.sex=='F'?'doe':'buck')+')':''}</b><small>${b.kindled?Math.floor(diff(today(),b.kindled)/7)+' weeks old':''}</small></div><small>${esc(nm(b.doe))} with ${esc(nm(b.buck))}${k.weight?', '+esc(k.weight)+' lb':''}</small></div>`).join('')||'<p><small>No candidates flagged right now.</small></p>';
+/* printing */
+const R=id=>S.rabbits.find(x=>x.id==id),pr=d=>{v.doc=d;v.p='print';render();scrollTo(0,0)};
+const ra=s=>ro(s).concat([['__new','Add outside ancestor...']]);
+const bt=r=>[r.breed,r.color].filter(Boolean).join(', ');
+const pcell=r=>r?`<div class="pc"><b>${esc(r.name)}</b><small>${esc(bt(r))}</small>${r.reg?`<small>${esc(r.reg)}</small>`:''}</div>`:'<div class="pc"><small>Unknown</small></div>';
+function tree(r,G){let L=[r],cols=[];for(let g=0;g<=G;g++){cols.push(L);L=L.flatMap(x=>[x&&R(x.sire),x&&R(x.dam)])}
+ return `<div class="scr"><div class="tree" style="min-height:${G>3?560:420}px">${cols.map(c=>`<div class="tc">${c.map(pcell).join('')}</div>`).join('')}</div></div>`}
+const phead=t=>`<div class="ph"><img src="logo.svg" alt=""><div><h2 style="margin:0">${esc(S.t.name)}</h2><small>${t}</small></div></div>`;
+function cage(r){const b=S.breedings.find(b=>b.doe==r.id&&b.bred&&!b.outcome&&!b.kindled),P=b?preds(b):{};
+ return `<div class="cage"><img src="logo.svg" style="width:48px" alt=""><div class="cn">${esc(r.name)}</div><div>${esc(bt(r))}</div><div>${r.sex=='F'?'Doe':'Buck'}${r.born?', born '+fmt(r.born):''}</div>${b?`<hr><div>Bred ${fmt(b.bred)} to ${esc(nm(b.buck))}</div><div>Nest box ${fmt(P.nest)}</div><div><b>Due ${fmt(P.due)}</b></div>`:''}</div>`}
+function vPrint(){const r=cur,d=v.doc,G=v.g||3;
+ const rows=[['Breed',r.breed],['Color',r.color],['Sex',r.sex=='F'?'Doe':'Buck'],['Born',fmt(r.born)],['Weight',r.weight?r.weight+' lb':''],['Registration or ID',r.reg],['Breeder',r.breeder],['Titles',r.titles]].filter(x=>x[1]).map(([a,b])=>`<div class="row"><b>${a}</b><span>${esc(b)}</span></div>`).join('');
+ const body=d=='cage'?cage(r):d=='ped'?phead('Pedigree')+`<h2>${esc(r.name)}</h2>${rows}${tree(r,G)}`:phead('Sale record')+`<h2>${esc(r.name)}</h2>${rows}<h3>Pedigree</h3>${tree(r,3)}<h3>Health notes</h3><p>${esc(r.health||'None recorded')}</p><p><small>${esc(S.t.name)}, ${fmt(today())}</small></p>`;
+ return `<div class="noprint"><button class="alt" onclick="go('rabbit','${r.id}')">Back to ${esc(r.name)}</button> <button onclick="window.print()">Print</button>${d=='ped'?` <label style="display:inline-block">Generations <select style="width:auto" onchange="v.g=+this.value;render()"><option${G==3?' selected':''}>3</option><option${G==4?' selected':''}>4</option></select></label>`:''}</div><div style="margin-top:12px">${body}</div>`}
 /* views */
 const rl=()=>{const q=v.q.toLowerCase(),f=v.f;
- const L=S.rabbits.filter(r=>r.name.toLowerCase().includes(q)&&(f=='archived'?r.status!='active':r.status=='active'&&(f=='active'||(f=='does'?r.sex=='F':r.sex=='M')))).sort((a,b)=>a.name.localeCompare(b.name));
+ const L=S.rabbits.filter(r=>r.name.toLowerCase().includes(q)&&(f=='archived'?r.status!='active'&&r.status!='outside':f=='outside'?r.status=='outside':r.status=='active'&&(f=='active'||(f=='does'?r.sex=='F':r.sex=='M')))).sort((a,b)=>a.name.localeCompare(b.name));
  return L.map(r=>`<div class="card row" onclick="go('rabbit','${r.id}')"><div><b>${esc(r.name)}</b><br><small>${esc([r.breed,r.color].filter(Boolean).join(', '))} ${age(r.born)}</small></div><div>${r.sex=='F'?dueTag(r.id):''}</div></div>`).join('')||'<p><small>No rabbits here yet. Tap Add rabbit to start.</small></p>'};
 const vRabbits=()=>`<div class="hd"><img src="logo.svg" alt=""><h1>${esc(S.t.name)}</h1></div>
 <input placeholder="Search by name" value="${esc(v.q)}" oninput="v.q=this.value;$('#list').innerHTML=rl()">
-<div class="chips">${[['active','Active'],['does','Does'],['bucks','Bucks'],['archived','Archived']].map(([k,l])=>`<button class="chip${v.f==k?' on':''}" onclick="v.f='${k}';render()">${l}</button>`).join('')}</div>
+<div class="chips">${[['active','Active'],['does','Does'],['bucks','Bucks'],['archived','Archived'],['outside','Ancestors']].map(([k,l])=>`<button class="chip${v.f==k?' on':''}" onclick="v.f='${k}';render()">${l}</button>`).join('')}</div>
 <div id="list">${rl()}</div><button onclick="addR()">Add rabbit</button>`;
 function vRabbit(){const r=cur,bs=S.breedings.filter(b=>b.doe==r.id||b.buck==r.id).sort((a,b)=>(b.bred||'').localeCompare(a.bred||''));
  return `<button class="alt" onclick="go('rabbits')">Back to rabbits</button><h1>${esc(r.name)}</h1>
-<div class="card">${inp('Name','name')}<div class="g2">${sel('Sex','sex',[['F','Doe'],['M','Buck']])}${sel('Status','status',[['active','Active'],['sold','Sold'],['retired','Retired'],['deceased','Deceased']])}</div>
+<div class="card">${inp('Name','name')}<div class="g2">${sel('Sex','sex',[['F','Doe'],['M','Buck']])}${sel('Status','status',[['active','Active'],['sold','Sold'],['retired','Retired'],['deceased','Deceased'],['outside','Outside ancestor']])}</div>
 <div class="g2">${inp('Breed','breed')}${inp('Color or variety','color')}</div><div class="g2">${inp('Birth date','born','date')}${inp('Weight (lb)','weight','number')}</div>
-<div class="g2">${sel('Sire','sire',ro('M'))}${sel('Dam','dam',ro('F'))}</div>${ta('Notes','notes')}</div>
-<button onclick="newB('${r.id}')">Log breeding</button><h2>Breedings</h2>${bs.map(bc).join('')||'<small>None logged yet.</small>'}`}
+<div class="g2">${sel('Sire','sire',ra('M'))}${sel('Dam','dam',ra('F'))}</div>
+<div class="g2">${inp('Registration or ID (optional)','reg')}${inp('Breeder','breeder')}</div>${inp('Titles or show wins','titles')}${ta('Health notes','health')}${ta('Notes','notes')}</div>
+<div class="g2"><button onclick="pr('ped')">Pedigree</button><button onclick="pr('sale')">Sale record</button>${r.sex=='F'||r.sex=='M'?`<button class="alt" onclick="pr('cage')">Cage card</button>`:''}<button class="alt" onclick="newB('${r.id}')">Log breeding</button></div><h2>Breedings</h2>${bs.map(bc).join('')||'<small>None logged yet.</small>'}`}
 const vBreedings=()=>`<h1>Breedings</h1><button onclick="newB('')">Log breeding</button><div class="chips">${[['all','All'],['prospects','Prospects']].map(([k,l])=>`<button class="chip${(v.bf||'all')==k?' on':''}" onclick="v.bf='${k}';render()">${l}</button>`).join('')}</div>${v.bf=='prospects'?pl():S.breedings.slice().sort((a,b)=>(b.bred||'').localeCompare(a.bred||'')).map(bc).join('')||'<p><small>No breedings yet.</small></p>'}`;
 function vBreeding(){const b=cur,P=preds(b);
  const ph=(t,act,pred,f)=>`<div class="card"><div class="row"><b>${t}</b>${act?`<span class="ok">Done ${fmt(act)}</span>`:`<span class="pr">Predicted ${fmt(pred)}</span>`}</div>${f}</div>`;
@@ -109,14 +129,14 @@ ${ph('Kindling',b.kindled,P.due,inp('Birth date','kindled','date',1)+'<div class
 ${ph('Weaning',b.weaned,P.wean,inp('Date weaned','weaned','date',1)+inp('Number weaned','weanedN','number'))}
 ${ph('Harvest',b.harvested,P.harv,inp('Date','harvested','date',1)+inp('Number','harvestedN','number'))}
 <h2>Kits</h2><small>Counts stay above. Flag only the kits you want to track individually.</small>${(b.kits||[]).map(kitRow).join('')}<button class="alt" onclick="addKit()">Flag a kit</button>
-<div class="card">${ta('Notes','notes')}</div><div class="g2"><button onclick="ics(1)">Add to Calendar</button><button class="alt" onclick="ics(0)">Share .ics file</button></div>`}
+<div class="card">${ta('Notes','notes')}</div>`}
 function vMore(){const t=S.t,row=(k,l)=>`<div class="g2"><label>${l}<input type="number" inputmode="numeric" value="${t[k][0]}" onchange="S.t.${k}[0]=+this.value;save()"></label><label>Unit<select onchange="S.t.${k}[1]=this.value;save()"><option${t[k][1]=='days'?' selected':''}>days</option><option${t[k][1]=='weeks'?' selected':''}>weeks</option></select></label></div>`;
  return `<h1>More</h1><div class="card"><h3>Rabbitry</h3><label>Name<input value="${esc(t.name)}" onchange="S.t.name=this.value;save()"></label></div>
 <div class="card"><h3>Timings</h3><small>Nest box and due date count from the breeding date. Weaning and harvest count from birth. Changes update predicted dates only.</small>${row('nest','Nest box')}${row('due','Due date')}${row('wean','Weaning')}${row('harvest','Harvest')}</div>
 <div class="card"><h3>Backup</h3><div class="g2"><button onclick="exp()">Export backup</button><label class="btn">Import backup<input type="file" accept=".json,application/json" hidden onchange="imp(this.files[0])"></label></div><p><small>Export often and save the file to Files or iCloud Drive.</small></p></div>
 <img src="logo.svg" style="width:170px;display:block;margin:24px auto" alt="Restoration Hill Homestead">`}
-function render(){$('#app').innerHTML={rabbits:vRabbits,rabbit:vRabbit,breedings:vBreedings,breeding:vBreeding,more:vMore}[v.p]();
- const on={rabbit:'rabbits',breeding:'breedings'}[v.p]||v.p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==on))}
+function render(){$('#app').innerHTML={rabbits:vRabbits,rabbit:vRabbit,breedings:vBreedings,breeding:vBreeding,more:vMore,print:vPrint}[v.p]();
+ const on={rabbit:'rabbits',print:'rabbits',breeding:'breedings'}[v.p]||v.p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==on))}
 (async()=>{try{const d=await load();if(d)S={...S,...d,t:{...S.t,...d.t}}}catch(e){}render();navigator.storage?.persist?.()})();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
