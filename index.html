@@ -2,13 +2,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Restoration Hill Rabbitry</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rabbitry"><meta name="theme-color" content="#F5A800">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Rabbitry"><meta name="theme-color" content="#F5A800">
 <style>
 :root{--gold:#F5A800;--brown:#5A2D0C;--cream:#FFF3D1;--card:#FFFAEA;--green:#3F9D2B;--red:#D93A1E;--line:#EBCF85}
 *{box-sizing:border-box}
 body{margin:0;background:var(--cream);color:var(--brown);font:16px/1.45 -apple-system,system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
 h1,h2,h3{font-family:Georgia,'Times New Roman',serif;margin:.3em 0;line-height:1.15}h1{font-size:28px}h2{font-size:21px;margin-top:1em}
 #app{max-width:720px;margin:auto;padding:12px 14px 100px}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--brown);z-index:60}
 .hd{display:flex;align-items:center;gap:12px}.hd img{width:54px;height:54px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
