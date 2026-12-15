@@ -49,8 +49,8 @@ const load=async()=>{const d=await idb;return new Promise(r=>{const q=d.transact
 const save=async()=>{try{const d=await idb;d.transaction('k','readwrite').objectStore('k').put(S,'s')}catch(e){}};
 /* helpers */
 const nm=id=>(S.rabbits.find(r=>r.id==id)||{}).name||'(not set)';
-const T=k=>{const[n,u]=S.t[k];return n*(u=='weeks'?7:1)};
-const preds=b=>{if(!b.bred)return{};const birth=b.kindled||add(b.bred,T('due'));return{nest:add(b.bred,T('nest')),due:add(b.bred,T('due')),wean:add(birth,T('wean')),harv:add(birth,T('harvest'))}};
+const TD=k=>{const[n,u]=S.t[k];return n*(u=='weeks'?7:1)};
+const preds=b=>{if(!b.bred)return{};const birth=b.kindled||add(b.bred,TD('due'));return{nest:add(b.bred,TD('nest')),due:add(b.bred,TD('due')),wean:add(birth,TD('wean')),harv:add(birth,TD('harvest'))}};
 const age=d=>{if(!d)return'';const m=diff(today(),d)/30.4;return m<24?Math.round(m)+' months':(m/12).toFixed(1)+' years'};
 const ro=sex=>[['','(none)']].concat(S.rabbits.filter(r=>r.sex==sex).map(r=>[r.id,r.name]));
 const set=(k,x,rr)=>{if(x=='__new'){const n=prompt('Name of the outside rabbit?');if(!n)return render();const o={id:uid(),name:n.trim(),sex:k=='sire'?'M':'F',status:'outside'};S.rabbits.push(o);x=o.id}cur[k]=x;if(k=='kindled'&&x&&!cur.outcome)cur.outcome='kindled';save();if(rr)render()};
