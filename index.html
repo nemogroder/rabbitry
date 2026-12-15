@@ -1,15 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Restoration Hill Rabbitry</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Rabbitry"><meta name="theme-color" content="#F5A800">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rabbitry"><meta name="theme-color" content="#F5A800">
 <style>
 :root{--gold:#F5A800;--brown:#5A2D0C;--cream:#FFF3D1;--card:#FFFAEA;--green:#3F9D2B;--red:#D93A1E;--line:#EBCF85}
 *{box-sizing:border-box}
 body{margin:0;background:var(--cream);color:var(--brown);font:16px/1.45 -apple-system,system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
 h1,h2,h3{font-family:Georgia,'Times New Roman',serif;margin:.3em 0;line-height:1.15}h1{font-size:28px}h2{font-size:21px;margin-top:1em}
 #app{max-width:720px;margin:auto;padding:12px 14px 100px}
-body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--brown);z-index:60}
 .hd{display:flex;align-items:center;gap:12px}.hd img{width:54px;height:54px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -136,6 +135,10 @@ function makePdf(r,d,G){const ls=d=='ped',w=ls?792:612,h=ls?612:792;
   (String(r.health||'None recorded').replace(/\s+/g,' ').match(/.{1,95}(\s|$)/g)||[]).forEach(l=>{y-=14;T(36,y,10,l.trim())});T(36,36,9,S.t.name+', '+fmt(today()))}
  return mkpdf(w,h,c)}
 const sharePdf=()=>{const r=cur;shareFile((r.name||'rabbit').replace(/[^\w-]+/g,'-')+'-'+v.doc+'.pdf','application/pdf',makePdf(r,v.doc,v.g||3))};
+/* calendar via the iOS Shortcuts app */
+function calShortcut(){const b=cur;if(!b.bred)return alert('Enter the breeding date first.');
+ const P=preds(b),n=nm(b.doe),E=[['Nest box',b.nest||P.nest],['Due to kindle',b.kindled||P.due],['Weaning',b.weaned||P.wean],['Harvest',b.harvested||P.harv]].map(([t,d])=>({title:n+': '+t,date:d}));
+ location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Rabbitry Dates')+'&input=text&text='+encodeURIComponent(JSON.stringify({events:E}))}
 /* views */
 const rl=()=>{const q=v.q.toLowerCase(),f=v.f;
  const L=S.rabbits.filter(r=>r.name.toLowerCase().includes(q)&&(f=='archived'?r.status!='active'&&r.status!='outside':f=='outside'?r.status=='outside':r.status=='active'&&(f=='active'||(f=='does'?r.sex=='F':r.sex=='M')))).sort((a,b)=>a.name.localeCompare(b.name));
@@ -161,7 +164,7 @@ ${ph('Kindling',b.kindled,P.due,inp('Birth date','kindled','date',1)+'<div class
 ${ph('Weaning',b.weaned,P.wean,inp('Date weaned','weaned','date',1)+inp('Number weaned','weanedN','number'))}
 ${ph('Harvest',b.harvested,P.harv,inp('Date','harvested','date',1)+inp('Number','harvestedN','number'))}
 <h2>Kits</h2><small>Counts stay above. Flag only the kits you want to track individually.</small>${(b.kits||[]).map(kitRow).join('')}<button class="alt" onclick="addKit()">Flag a kit</button>
-<div class="card">${ta('Notes','notes')}</div>`}
+<div class="card">${ta('Notes','notes')}</div><button onclick="calShortcut()">Add dates to Calendar</button><p><small>Uses the Rabbitry Dates shortcut on this phone.</small></p>`}
 function vMore(){const t=S.t,row=(k,l)=>`<div class="g2"><label>${l}<input type="number" inputmode="numeric" value="${t[k][0]}" onchange="S.t.${k}[0]=+this.value;save()"></label><label>Unit<select onchange="S.t.${k}[1]=this.value;save()"><option${t[k][1]=='days'?' selected':''}>days</option><option${t[k][1]=='weeks'?' selected':''}>weeks</option></select></label></div>`;
  return `<h1>More</h1><div class="card"><h3>Rabbitry</h3><label>Name<input value="${esc(t.name)}" onchange="S.t.name=this.value;save()"></label></div>
 <div class="card"><h3>Timings</h3><small>Nest box and due date count from the breeding date. Weaning and harvest count from birth. Changes update predicted dates only.</small>${row('nest','Nest box')}${row('due','Due date')}${row('wean','Weaning')}${row('harvest','Harvest')}</div>
