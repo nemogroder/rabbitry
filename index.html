@@ -103,7 +103,38 @@ function cage(r){const b=S.breedings.find(b=>b.doe==r.id&&b.bred&&!b.outcome&&!b
 function vPrint(){const r=cur,d=v.doc,G=v.g||3;
  const rows=[['Breed',r.breed],['Color',r.color],['Sex',r.sex=='F'?'Doe':'Buck'],['Born',fmt(r.born)],['Weight',r.weight?r.weight+' lb':''],['Registration or ID',r.reg],['Breeder',r.breeder],['Titles',r.titles]].filter(x=>x[1]).map(([a,b])=>`<div class="row"><b>${a}</b><span>${esc(b)}</span></div>`).join('');
  const body=d=='cage'?cage(r):d=='ped'?phead('Pedigree')+`<h2>${esc(r.name)}</h2>${rows}${tree(r,G)}`:phead('Sale record')+`<h2>${esc(r.name)}</h2>${rows}<h3>Pedigree</h3>${tree(r,3)}<h3>Health notes</h3><p>${esc(r.health||'None recorded')}</p><p><small>${esc(S.t.name)}, ${fmt(today())}</small></p>`;
- return `<div class="noprint"><button class="alt" onclick="go('rabbit','${r.id}')">Back to ${esc(r.name)}</button> <button onclick="window.print()">Print</button>${d=='ped'?` <label style="display:inline-block">Generations <select style="width:auto" onchange="v.g=+this.value;render()"><option${G==3?' selected':''}>3</option><option${G==4?' selected':''}>4</option></select></label>`:''}</div><div style="margin-top:12px">${body}</div>`}
+ return `<div class="noprint"><button class="alt" onclick="go('rabbit','${r.id}')">Back to ${esc(r.name)}</button> <button onclick="sharePdf()">Share or print PDF</button>${d=='ped'?` <label style="display:inline-block">Generations <select style="width:auto" onchange="v.g=+this.value;render()"><option${G==3?' selected':''}>3</option><option${G==4?' selected':''}>4</option></select></label>`:''}</div><div style="margin-top:12px">${body}</div>`}
+/* pdf: hand-built so it works inside the installed app */
+let c='';const BR='0.353 0.176 0.047',GD='0.961 0.659 0';
+const T=(x,y,z,t,b,al)=>{t=String(t??'').replace(/[^\x00-\xff]/g,'?').replace(/[\\()]/g,'\\$&');if(al=='c')x-=t.length*z*.25;c+=`BT /F${b?2:1} ${z} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${t}) Tj ET\n`};
+const Rc=(x,y,w,h)=>{c+=`0.92 0.81 0.52 RG ${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S\n`};
+const fit=(s,w,z)=>{s=String(s??'');const n=Math.floor(w/(z*.5));return s.length>n?s.slice(0,n-1)+'.':s};
+function mkpdf(w,h,s0){const o=[];o[1]='<</Type/Catalog/Pages 2 0 R>>';o[2]='<</Type/Pages/Kids[3 0 R]/Count 1>>';
+ o[3]=`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>>>`;
+ o[4]=`<</Length ${s0.length}>>\nstream\n${s0}\nendstream`;
+ o[5]='<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>';o[6]='<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>';
+ let s='%PDF-1.4\n',off=[];for(let i=1;i<=6;i++){off[i]=s.length;s+=`${i} 0 obj\n${o[i]}\nendobj\n`}
+ const x=s.length;s+='xref\n0 7\n0000000000 65535 f \n'+off.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size 7/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+ return Uint8Array.from(s,ch=>ch.charCodeAt(0)&255)}
+function ptree(x,y,w,h,r,G){let L=[r];for(let g=0;g<=G;g++){const cw=w/(G+1),ch=h/L.length,z=g>2?8:10;
+ L.forEach((a,i)=>{const cx=x+g*cw,cy=y+h-(i+1)*ch;Rc(cx,cy,cw,ch);
+  const ln=a?[[a.name,1,z],[bt(a),0,z-2],[a.reg||'',0,z-2]].filter(l=>l[0]):[['Unknown',0,z-1]],tot=ln.length*(z+1);
+  ln.forEach(([t,b,s],k)=>T(cx+4,cy+ch/2+tot/2-(k+1)*(z+1)+2,s,fit(t,cw-8,s),b))});
+ L=L.flatMap(a=>[a&&R(a.sire),a&&R(a.dam)])}}
+function makePdf(r,d,G){const ls=d=='ped',w=ls?792:612,h=ls?612:792;
+ c=`${BR} rg 1 w\n${GD} rg 0 ${h-10} ${w} 10 re f ${BR} rg\n`;
+ const det=[['Breed',r.breed],['Color',r.color],['Sex',r.sex=='F'?'Doe':'Buck'],['Born',fmt(r.born)],['Weight',r.weight?r.weight+' lb':''],['Registration or ID',r.reg],['Breeder',r.breeder],['Titles',r.titles]].filter(x=>x[1]);
+ if(d=='cage'){const b=S.breedings.find(b=>b.doe==r.id&&b.bred&&!b.outcome&&!b.kindled),P=b?preds(b):{};
+  Rc(36,h-276,288,240);T(180,h-62,10,S.t.name,0,'c');T(180,h-110,28,fit(r.name,270,28),1,'c');T(180,h-134,12,fit(bt(r),270,12),0,'c');T(180,h-152,12,(r.sex=='F'?'Doe':'Buck')+(r.born?', born '+fmt(r.born):''),0,'c');
+  if(b){c+=`46 ${h-170} m 314 ${h-170} l S\n`;T(180,h-192,12,'Bred '+fmt(b.bred)+' to '+nm(b.buck),0,'c');T(180,h-210,12,'Nest box '+fmt(P.nest),0,'c');T(180,h-232,14,'Due '+fmt(P.due),1,'c')}
+  return mkpdf(w,h,c)}
+ T(36,h-34,12,S.t.name,1);T(36,h-48,9,ls?'Pedigree':'Sale record');T(36,h-82,24,fit(r.name,w-72,24),1);
+ if(ls){T(36,h-100,10,fit(det.map(x=>x[1]).join('   '),w-72,10));ptree(36,36,720,h-150,r,G)}
+ else{let y=h-106;det.forEach(([a,b])=>{T(36,y,11,a,1);T(170,y,11,fit(b,380,11));y-=15});
+  T(36,y-10,12,'Pedigree',1);ptree(36,y-270,540,250,r,3);y-=292;T(36,y,12,'Health notes',1);
+  (String(r.health||'None recorded').replace(/\s+/g,' ').match(/.{1,95}(\s|$)/g)||[]).forEach(l=>{y-=14;T(36,y,10,l.trim())});T(36,36,9,S.t.name+', '+fmt(today()))}
+ return mkpdf(w,h,c)}
+const sharePdf=()=>{const r=cur;shareFile((r.name||'rabbit').replace(/[^\w-]+/g,'-')+'-'+v.doc+'.pdf','application/pdf',makePdf(r,v.doc,v.g||3))};
 /* views */
 const rl=()=>{const q=v.q.toLowerCase(),f=v.f;
  const L=S.rabbits.filter(r=>r.name.toLowerCase().includes(q)&&(f=='archived'?r.status!='active'&&r.status!='outside':f=='outside'?r.status=='outside':r.status=='active'&&(f=='active'||(f=='does'?r.sex=='F':r.sex=='M')))).sort((a,b)=>a.name.localeCompare(b.name));
